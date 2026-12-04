@@ -42,9 +42,11 @@ struct SearchResultRow: View {
             Spacer(minLength: 8)
             // Discoverability nudge for Quick Look: a keycap hint that
             // fades in on hover, only on rows that actually have a file
-            // on disk to preview. Replaces the date/badge meta while
-            // shown so the row's right edge doesn't crowd.
-            if isHovering && result.isQuickLookable {
+            // on disk to preview. Gated on isSelected because ⇧Space acts
+            // on the selection, not the hovered row. Replaces the
+            // date/badge meta while shown so the row's right edge doesn't
+            // crowd.
+            if isHovering && isSelected && result.isQuickLookable {
                 previewHint
             } else {
                 trailingMeta
@@ -53,6 +55,7 @@ struct SearchResultRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .onHover { isHovering = $0 }
+        .animation(.easeInOut(duration: 0.15), value: isHovering)
         .background(RowRendering.selectionBackground(isSelected))
         .contentShape(Rectangle())
         // Subtle visual treatment for fuzzy results so the user can

@@ -69,9 +69,13 @@ final class SearchWindowController: NSWindowController, NSWindowDelegate {
         // Mouse clicks and thumb-strip scrubbing change the selection
         // outside the key monitor's arrow handling — keep an open Quick
         // Look preview tracking whatever row is selected.
+        // receive(on:) hops to the next main-queue turn: @Published emits
+        // on willSet, so a synchronous sink would read the OLD selection
+        // and refresh the preview against the wrong row.
         viewModel.$selectedIndex
             .combineLatest(viewModel.$selectedThumbIndex)
             .dropFirst()
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _, _ in self?.quickLook.refreshIfVisible() }
             .store(in: &cancellables)
         // Position once at init so the first show doesn't render at (0,0)
