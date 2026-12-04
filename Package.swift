@@ -32,6 +32,8 @@ let package = Package(
             ],
             linkerSettings: [
                 .linkedLibrary("sqlite3"),
+                // QLPreviewPanel (Quick Look previews on ⌘Y).
+                .linkedFramework("Quartz"),
             ]
         ),
         .testTarget(

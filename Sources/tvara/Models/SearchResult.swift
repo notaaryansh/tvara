@@ -59,6 +59,14 @@ struct SearchResult: Identifiable, Hashable {
     /// as the underlying photo set updates.
     static let photoCollectionRowId = UUID(uuidString: "00000000-0000-0000-0000-000000000B01")!
 
+    /// True when the row is backed by a real file on disk, i.e. Quick Look
+    /// (⇧Space / ⌘Y) can render it. Deep-link rows (mail, chats, browser
+    /// history) have no local document and return false.
+    var isQuickLookable: Bool {
+        if case .file = openTarget { return true }
+        return false
+    }
+
     var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? subtitle : trimmed
