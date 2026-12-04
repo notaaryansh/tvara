@@ -6,6 +6,8 @@ struct SearchResultRow: View {
     let isSelected: Bool
     var highlightQuery: String = ""
 
+    @State private var isHovering = false
+
     private var isApp: Bool { result.source == .app }
     private var isMessage: Bool {
         result.source == .whatsapp || result.source == .discord
@@ -38,10 +40,19 @@ struct SearchResultRow: View {
                 }
             }
             Spacer(minLength: 8)
-            trailingMeta
+            // Discoverability nudge for Quick Look: a keycap hint that
+            // fades in on hover, only on rows that actually have a file
+            // on disk to preview. Replaces the date/badge meta while
+            // shown so the row's right edge doesn't crowd.
+            if isHovering && result.isQuickLookable {
+                previewHint
+            } else {
+                trailingMeta
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
+        .onHover { isHovering = $0 }
         .background(RowRendering.selectionBackground(isSelected))
         .contentShape(Rectangle())
         // Subtle visual treatment for fuzzy results so the user can
@@ -312,6 +323,36 @@ struct SearchResultRow: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(.white)
         }
+    }
+
+    /// "⇧ space  Quick Look" keycap hint shown on hover. Styling matches
+    /// the favicon bubble treatment (soft white fill + hairline border)
+    /// so it reads as chrome, not content.
+    private var previewHint: some View {
+        HStack(spacing: 4) {
+            keycap("⇧")
+            keycap("space")
+            Text("Quick Look")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.tertiary)
+        }
+        .transition(.opacity)
+    }
+
+    private func keycap(_ label: String) -> some View {
+        Text(label)
+            .font(.system(size: 9.5, weight: .medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .background(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Color.white.opacity(0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
+            )
     }
 
     @ViewBuilder

@@ -1,18 +1,41 @@
 import AppKit
 import Carbon.HIToolbox
+import Combine
+import Quartz
 import SwiftUI
 
 final class SpotlightPanel: NSPanel {
+    weak var previewCoordinator: QuickLookCoordinator?
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    // QLPreviewPanel is an AppKit singleton; it walks the key window's
+    // responder chain to find who feeds it content. The window is the
+    // last stop on that chain, so claiming control here works no matter
+    // which SwiftUI view currently holds first responder.
+    override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool {
+        previewCoordinator != nil
+    }
+
+    override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        previewCoordinator?.beginControl(of: panel)
+    }
+
+    override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        previewCoordinator?.endControl(of: panel)
+    }
 }
 
 final class SearchWindowController: NSWindowController, NSWindowDelegate {
     private let viewModel: SearchViewModel
     private var keyMonitor: Any?
+    private let quickLook: QuickLookCoordinator
+    private var cancellables = Set<AnyCancellable>()
 
     init(viewModel: SearchViewModel) {
         self.viewModel = viewModel
+        self.quickLook = QuickLookCoordinator(viewModel: viewModel)
 
         let panel = SpotlightPanel(
             contentRect: NSRect(x: 0, y: 0, width: 740, height: 540),
@@ -42,6 +65,15 @@ final class SearchWindowController: NSWindowController, NSWindowDelegate {
 
         super.init(window: panel)
         panel.delegate = self
+        panel.previewCoordinator = quickLook
+        // Mouse clicks and thumb-strip scrubbing change the selection
+        // outside the key monitor's arrow handling — keep an open Quick
+        // Look preview tracking whatever row is selected.
+        viewModel.$selectedIndex
+            .combineLatest(viewModel.$selectedThumbIndex)
+            .dropFirst()
+            .sink { [weak self] _, _ in self?.quickLook.refreshIfVisible() }
+            .store(in: &cancellables)
         // Position once at init so the first show doesn't render at (0,0)
         // for a frame before snapping into place.
         repositionForCurrentScreen()
@@ -110,6 +142,7 @@ final class SearchWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func hide() {
+        quickLook.close()
         window?.orderOut(nil)
         viewModel.reset()
     }
@@ -247,6 +280,26 @@ final class SearchWindowController: NSWindowController, NSWindowDelegate {
                     return nil
                 }
                 return event
+            case kVK_Space:
+                // ⇧Space toggles Quick Look on the selected row. Plain
+                // Space can't do it the way Finder does — the search field
+                // owns typing, so an unmodified Space must keep inserting
+                // a space into the query. Shift is never held across a
+                // space while typing, so ⇧Space is free. No-op on rows
+                // with nothing on disk to preview.
+                if event.modifierFlags.contains(.shift), self.viewModel.actingOn == nil {
+                    self.quickLook.toggle()
+                    return nil
+                }
+                return event
+            case kVK_ANSI_Y:
+                // ⌘Y also works — Finder's menu shortcut for Quick Look,
+                // for muscle memory from Finder/Alfred.
+                if event.modifierFlags.contains(.command), self.viewModel.actingOn == nil {
+                    self.quickLook.toggle()
+                    return nil
+                }
+                return event
             case kVK_Tab:
                 // Tab now toggles the category deck instead of cycling
                 // the (now-removed) pill strip. Shift-Tab is reserved
@@ -261,6 +314,9 @@ final class SearchWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        // Losing key status to the Quick Look panel is part of previewing,
+        // not the user clicking away — keep the search session alive.
+        if quickLook.isActive { return }
         hide()
     }
 }

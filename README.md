@@ -52,6 +52,7 @@ Needs macOS 14 or later, Apple Silicon.
 | `⌘K` | open (change it in Settings) |
 | `↑` `↓` | move |
 | `↩` | open the result |
+| `⇧space` (or `⌘Y`) | Quick Look the selected file / photo |
 | `⇥` | browse by category |
 | `esc` | back, then close |
 
